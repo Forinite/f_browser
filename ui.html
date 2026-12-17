@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+  body { margin:0; font:13px "Segoe UI",sans-serif; background:#eef3f2; color:#10302d; user-select:none; overflow:hidden }
+  div { display:flex; align-items:center; gap:4px; padding:0 8px; white-space:nowrap; overflow:hidden }
+  #tabs { height:38px; background:#134e48; align-items:flex-end }
+  .tab { display:flex; align-items:center; flex:0 1 200px; min-width:0; height:32px; border-radius:8px 8px 0 0; background:#1d645d; color:#fff }
+  .tab.on { background:#eef3f2; color:#10302d }
+  .tab button:first-child { flex:1; overflow:hidden; text-overflow:ellipsis; text-align:left }
+  #bar { height:44px } #marks { height:30px }
+  button { border:0; background:none; color:inherit; font:inherit; padding:5px 9px; border-radius:6px; cursor:pointer; white-space:nowrap }
+  button:hover:enabled { background:#8883 } button:disabled { opacity:.35 }
+  #url { flex:1; border:1px solid #b9ccc9; border-radius:16px; padding:6px 14px; font:inherit }
+  :focus-visible { outline:2px solid #e09b12 }
+</style>
+<div id="tabs"></div>
+<div id="bar">
+  <button id="back" title="Back">←</button><button id="forward" title="Forward">→</button>
+  <button id="reload" title="Reload">⟳</button>
+  <input id="url" placeholder="Search or type an address" spellcheck="false">
+  <button id="bookmark" title="Bookmark this page">☆</button>
+</div>
+<div id="marks"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const button = (text, fn) => {
+    const b = document.createElement('button');
+    b.textContent = text; b.title = text; b.onclick = fn;
+    return b;
+  };
+  for (const n of ['back', 'forward', 'reload', 'bookmark']) $(n).onclick = () => browser.act(n);
+  $('url').onkeydown = (e) => { if (e.key === 'Enter') { browser.act('go', $('url').value); $('url').blur(); } };
+  browser.onFocus(() => { $('url').focus(); $('url').select(); });
+  browser.onState((s) => {
+    const tabs = s.tabs.map((t) => {
+      const el = document.createElement('span');
+      el.className = 'tab' + (t.id === s.active ? ' on' : '');
+      el.append(button(t.title, () => browser.act('select', t.id)), button('×', () => browser.act('close', t.id)));
+      return el;
+    });
+    $('tabs').replaceChildren(...tabs, button('+', () => browser.act('new')));
+    $('tabs').lastChild.style.color = '#fff';
+    if (document.activeElement !== $('url')) $('url').value = s.url;
+    $('back').disabled = !s.back;
+    $('forward').disabled = !s.forward;
+    $('reload').textContent = s.loading ? '✕' : '⟳';
+    $('bookmark').textContent = s.bookmarks.some((b) => b.url === s.url) ? '★' : '☆';
+    $('marks').replaceChildren(...s.bookmarks.map((b) => button(b.title.slice(0, 24), () => browser.act('go', b.url))));
+  });
+</script>
